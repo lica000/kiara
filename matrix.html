@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OC Hub - 雙軸座標圖</title>
+        <script>try{if(localStorage.getItem("oc_hub_theme")==="dark")document.documentElement.dataset.theme="dark";}catch(e){}</script>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="app-container">
+
+        <header class="main-header">
+            <div class="brand">
+                <h1>OC Hub</h1>
+                <span class="subtitle">雙軸座標圖</span>
+            </div>
+
+            <div class="menu-dropdown-container">
+                <button class="menu-btn" onclick="toggleMenu()">選單</button>
+
+                <div id="dropdownMenu" class="dropdown-content">
+                    <a href="index.html">角色大廳</a>
+                    <a href="matrix.html">雙軸座標圖</a>
+                    <a href="relation.html">角色關係圖</a>
+                    <a href="radar.html">能力雷達圖</a>
+
+                    <a href="#" onclick="resetToDefaultData(); return false;"
+                        style="color:#dc3545; border-top:1px solid #eee;">
+                        🔄 重置為開頁預設值
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <div class="matrix-layout">
+
+            <div class="matrix-section-card">
+                <div class="matrix-views-bar">
+                    <span class="views-label">🗂 我的圖</span>
+                    <select id="matrixViewSelect" onchange="applyMatrixView(this.value)"
+                        aria-label="切換儲存的圖">
+                        <option value="">（目前的圖，未儲存）</option>
+                    </select>
+                    <button class="btn" onclick="saveCurrentMatrixView()">＋ 把目前的圖存起來</button>
+                    <button class="btn" onclick="renameMatrixView()">改名</button>
+                    <button class="btn btn-danger" onclick="deleteMatrixView()">刪除這張圖</button>
+                </div>
+                <p class="matrix-filter-hint">
+                    一張「圖」會記住 X/Y 座標軸、標籤篩選與對角線設定，之後一鍵切換，
+                    例如性格圖、戀愛傾向圖、戰鬥風格圖。
+                </p>
+            </div>
+
+            <div class="matrix-top-bar">
+
+                <div class="matrix-axis-selects">
+
+                    <div class="axis-select-group">
+                        <label>X 軸：</label>
+                        <select id="matrixXAxisSelect" onchange="changeMatrixAxis('x', this.value)"></select>
+                    </div>
+
+                    <div class="axis-select-group">
+                        <label>Y 軸：</label>
+                        <select id="matrixYAxisSelect" onchange="changeMatrixAxis('y', this.value)"></select>
+                    </div>
+
+                </div>
+
+                <input id="matrixSearchInput" type="search" placeholder="搜尋角色或標籤…"
+                    oninput="setMatrixSearch(this.value)"
+                    style="padding:8px 10px;border:1px solid #ccc;border-radius:8px;min-width:150px;">
+
+                <button class="btn" onclick="downloadMatrixPng()">
+                    ⬇ 下載 PNG
+                </button>
+
+                <button id="dragLockBtn" class="btn" onclick="toggleMatrixDragLock()">
+                    🔒 啟用拖移編輯
+                </button>
+
+                <button id="matrixUndoBtn" class="btn" onclick="undoMatrixMove()" disabled>
+                    ↩ 復原移動
+                </button>
+
+                <button id="matrixOverlayBtn" class="btn" onclick="toggleMatrixRelationOverlay()">
+                    🕸 疊加關係線
+                </button>
+
+                <span style="display:inline-flex;gap:6px;align-items:center;">
+                    <button class="btn" onclick="changeMatrixZoom(-0.25)" aria-label="縮小">－</button>
+                    <span id="matrixZoomLabel" style="font-size:13px;min-width:44px;text-align:center;">100%</span>
+                    <button class="btn" onclick="changeMatrixZoom(0.25)" aria-label="放大">＋</button>
+                    <button class="btn" onclick="resetMatrixZoom()">重置縮放</button>
+                </span>
+
+            </div>
+
+            <div class="matrix-zoom-viewport" id="matrixZoomViewport">
+            <div class="chart-area" id="matrixChartArea">
+
+                <div class="chart-wrapper">
+
+                    <div class="matrix-quadrant-label q-tl" id="quadrantLabelTL"></div>
+                    <div class="matrix-quadrant-label q-tr" id="quadrantLabelTR"></div>
+                    <div class="matrix-quadrant-label q-bl" id="quadrantLabelBL"></div>
+                    <div class="matrix-quadrant-label q-br" id="quadrantLabelBR"></div>
+
+                    <div class="axis-label axis-top" id="topLabel">
+                        上
+                    </div>
+
+                    <div class="axis-label axis-bottom" id="bottomLabel">
+                        下
+                    </div>
+
+                    <div class="axis-label axis-left" id="leftLabel">
+                        左
+                    </div>
+
+                    <div class="axis-label axis-right" id="rightLabel">
+                        右
+                    </div>
+
+                    <div class="chart" id="chartCanvas"></div>
+
+                </div>
+
+            </div>
+            </div>
+            <div class="matrix-section-card" id="matrixUnplacedTray" style="display:none;">
+                <h3>待放置角色</h3>
+                <p class="matrix-filter-hint">
+                    這些角色在目前兩條軸上還沒有座標，所以先放在這裡，不會疊在圖的正中心。
+                    把角色拖進上面的圖裡就會放到那個位置；直接點一下則先放到正中心，再開啟拖移編輯慢慢調。
+                </p>
+                <div id="matrixUnplacedList" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+            </div>
+
+            <div class="matrix-section-card">
+                <h3>兩人比較</h3>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                    <select id="matrixCompareA" onchange="updateMatrixCompare()" aria-label="比較角色一"></select>
+                    <span style="color:var(--muted);font-weight:700;">vs</span>
+                    <select id="matrixCompareB" onchange="updateMatrixCompare()" aria-label="比較角色二"></select>
+                </div>
+                <div class="matrix-compare-result" id="matrixCompareResult">
+                    選兩位角色，就會顯示他們在這張圖上的距離與每條軸的差值，圖上也會連線標示。
+                </div>
+            </div>
+
+            <div class="matrix-section-card">
+                <h3>象限命名</h3>
+                <p class="matrix-filter-hint" style="margin:0 0 10px;">
+                    給四個角落取名字，會顯示在圖角（下載 PNG 也會跟上）。
+                    名稱是照目前這組 X/Y 軸存的，換軸組合可以有不同的名字。留空就不顯示。
+                </p>
+                <div class="matrix-quadrant-inputs">
+                    <label><span id="quadrantHintTL">左上</span>
+                        <input type="text" id="quadrantInputTL" placeholder="例如：冷靜的守護者"></label>
+                    <label><span id="quadrantHintTR">右上</span>
+                        <input type="text" id="quadrantInputTR" placeholder="例如：熱血的秩序派"></label>
+                    <label><span id="quadrantHintBL">左下</span>
+                        <input type="text" id="quadrantInputBL" placeholder="例如：自由的旁觀者"></label>
+                    <label><span id="quadrantHintBR">右下</span>
+                        <input type="text" id="quadrantInputBR" placeholder="例如：混亂的開心果"></label>
+                </div>
+                <button class="btn btn-search" style="margin-top:12px;" onclick="saveMatrixQuadrantNames()">
+                    儲存象限名稱
+                </button>
+            </div>
+
+            <div class="matrix-section-card" id="matrixTagFilterPanel">
+                <h3>標籤篩選</h3>
+                <div id="matrixTagFilterList" class="matrix-tag-list"></div>
+                <p class="matrix-filter-hint">
+                    可複選；沒有勾選任何標籤時顯示全部未隱藏角色。
+                    勾選多個標籤時，符合其中任一個就會顯示在座標圖上。
+                </p>
+            </div>
+            <div class="matrix-section-card">
+
+                <div class="matrix-card-header">
+                    <h3>角色座標數值微調</h3>
+
+                    <button class="btn btn-search" onclick="addCharacterFromMatrix()">
+                        ＋ 新增角色
+                    </button>
+                </div>
+
+                <div class="table-wrapper matrix-table-scroll-wrapper">
+                    <table class="character-table">
+                        <thead>
+                            <tr id="matrixTableHead"></tr>
+                        </thead>
+                        <tbody id="matrixTableBody"></tbody>
+                    </table>
+                </div>
+
+            </div>
+
+            <div class="matrix-section-card">
+
+                <h3>座標軸設定與管理</h3>
+
+                <div id="matrixAxisList" class="matrix-axis-list"></div>
+
+                <div class="axis-add-row">
+
+                    <input id="newAxisLeftInput" type="text" placeholder="左/上 (例如: 怪人)">
+
+                    <input id="newAxisRightInput" type="text" placeholder="右/下 (例如: 常識人)">
+
+                    <button class="btn btn-search" type="button" onclick="addNewAxisFromInput()">
+                        ＋新增座標軸
+                    </button>
+
+                </div>
+
+                <h4 style="margin-top:16px;">
+                    常用範本座標軸
+                </h4>
+
+                <div id="commonAxesList" class="common-axes-tags"></div>
+
+            </div>
+
+            <div class="matrix-section-card">
+
+                <h3>文字資料匯入 / 匯出</h3>
+
+                <div style="
+            display:flex;
+            gap:12px;
+            margin-bottom:12px;
+            flex-wrap:wrap;
+          ">
+
+                    <button class="btn btn-search" onclick="generateExportText()">
+                        產生匯出文字
+                    </button>
+
+                    <button class="btn" onclick="copyExportText()">
+                        複製匯出內容
+                    </button>
+
+                    <button class="btn" onclick="importDataFromText()">
+                        執行文字匯入
+                    </button>
+
+                </div>
+
+                <textarea id="matrixIOTextarea" placeholder="匯出資料會出現在這裡，或貼上文字執行匯入..."></textarea>
+
+                <h4 style="margin-top:16px;">整站備份（角色＋座標＋關係＋雷達）</h4>
+                <p class="matrix-filter-hint">
+                    資料只存在目前瀏覽器，換裝置或清瀏覽器資料前，先下載一份備份檔。
+                    還原時會先告訴你備份裡有幾位角色，確認後才覆蓋目前資料。
+                </p>
+                <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                    <button class="btn btn-search" onclick="exportOCData()">
+                        ⬇ 備份全部資料（JSON）
+                    </button>
+                    <button class="btn" onclick="document.getElementById('matrixBackupFileInput').click()">
+                        ⬆ 從備份還原
+                    </button>
+                    <input id="matrixBackupFileInput" type="file" accept=".json,application/json"
+                        style="display:none;" onchange="handleMatrixBackupImport(this)">
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <script src="shared.js"></script>
+    <script src="matrix.js"></script>
+</body>
+
+</html>
