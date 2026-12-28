@@ -384,7 +384,7 @@ function drawRadarCanvas() {
 
 
         ctx.strokeStyle =
-            "#dee2e6";
+            getComputedStyle(document.documentElement).getPropertyValue("--border").trim() || "#dee2e6";
 
         ctx.lineWidth =
             1;
@@ -401,7 +401,7 @@ function drawRadarCanvas() {
         "12px sans-serif";
 
     ctx.fillStyle =
-        "#343a40";
+        getComputedStyle(document.documentElement).getPropertyValue("--text").trim() || "#343a40";
 
     ctx.textAlign =
         "center";

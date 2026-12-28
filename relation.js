@@ -881,7 +881,7 @@ function renderCharacterColorPicker() {
 
 
             wrapper.style.cssText =
-                "display:flex; align-items:center; gap:6px; background:#f8f9fa; padding:4px 10px; border-radius:20px; border:1px solid #dee2e6; font-size:12px;";
+                "display:flex; align-items:center; gap:6px; background:var(--surface-2,#f8f9fa); color:var(--text,#212529); padding:4px 10px; border-radius:20px; border:1px solid var(--border,#dee2e6); font-size:12px;";
 
 
             const colorInput =
@@ -1835,11 +1835,11 @@ function drawRelationChart() {
 
 
             nameLabel.style.color =
-                "#212529";
+                "var(--text)";
 
 
             nameLabel.style.textShadow =
-                "0 1px 2px #fff, 0 -1px 2px #fff, 1px 0 2px #fff, -1px 0 2px #fff";
+                "0 1px 2px var(--surface), 0 -1px 2px var(--surface), 1px 0 2px var(--surface), -1px 0 2px var(--surface)";
 
 
             nameLabel.innerText =

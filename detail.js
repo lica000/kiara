@@ -282,7 +282,7 @@ function renderDetailPoster() {
                         right:4px;
                         font-size:10px;
                         padding:2px 6px;
-                        background:#fff;
+                        background:var(--surface,#fff);
                       "
                       onclick="triggerImageChange('avatar')"
                     >
@@ -469,7 +469,7 @@ function renderDetailPoster() {
                       right:8px;
                       font-size:11px;
                       padding:4px 8px;
-                      background:#fff;
+                      background:var(--surface,#fff);
                       box-shadow:
                         0 2px 6px rgba(0,0,0,0.15);
                     "

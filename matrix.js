@@ -124,12 +124,12 @@ function toggleMatrixDragLock() {
             : "啟用拖移編輯";
 
         btn.style.backgroundColor = isMatrixDragEnabled
-            ? "#212529"
-            : "#ffffff";
+            ? "var(--text)"
+            : "var(--surface)";
 
         btn.style.color = isMatrixDragEnabled
-            ? "#ffffff"
-            : "#212529";
+            ? "var(--bg)"
+            : "var(--text)";
     }
 
     drawMatrixChart();
@@ -789,9 +789,10 @@ function injectMatrixStyles() {
       }
 
       .matrix-admin-btn {
-        border: 1px solid #ccc;
+        border: 1px solid var(--border, #ccc);
         border-radius: 6px;
-        background: #fff;
+        background: var(--surface, #fff);
+        color: var(--text, #212529);
         padding: 4px 8px;
         cursor: pointer;
         font-size: 12px;
@@ -886,8 +887,8 @@ display: block !important;
  max-width: 180px;
  padding: 2px 5px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.35);
-  color: #222222;
+  background: color-mix(in srgb, var(--surface, #ffffff) 88%, transparent);
+  color: var(--text, #222222);
   font-size: 12px;
   line-height: 1.4;
   white-space: nowrap;
@@ -936,9 +937,10 @@ display: inline-flex;
 align-items: center;
 gap: 7px;
 padding: 6px 12px 6px 7px;
-border: 1px dashed #adb5bd;
+border: 1px dashed var(--border, #adb5bd);
 border-radius: 999px;
-background: #f8f9fa;
+background: var(--surface-2, #f8f9fa);
+color: var(--text, #212529);
 cursor: grab;
 font-size: 13px;
 user-select: none;
@@ -963,7 +965,7 @@ flex: none;
 }
 
 .matrix-unplaced-chip .matrix-chip-missing {
-color: #868e96;
+color: var(--muted, #868e96);
 font-size: 11px;
 }
 
@@ -972,8 +974,9 @@ position: absolute;
 z-index: 30;
 width: 220px;
 max-width: 85%;
-background: #ffffff;
-border: 1px solid #dee2e6;
+background: var(--surface, #ffffff);
+color: var(--text, #212529);
+border: 1px solid var(--border, #dee2e6);
 border-radius: 12px;
 box-shadow: 0 8px 28px rgba(0,0,0,0.18);
 padding: 12px;
@@ -1008,7 +1011,7 @@ overflow-wrap: anywhere;
 }
 
 .matrix-info-card .matrix-info-tags {
-color: #666666;
+color: var(--muted, #666666);
 font-size: 12px;
 overflow-wrap: anywhere;
 }
@@ -1018,7 +1021,7 @@ display: flex;
 justify-content: space-between;
 gap: 8px;
 padding: 3px 0;
-border-top: 1px solid #f1f3f5;
+border-top: 1px solid var(--border, #f1f3f5);
 }
 
 .matrix-info-card .matrix-info-actions {
@@ -1033,18 +1036,18 @@ flex: 1;
 text-align: center;
 padding: 7px 0;
 border-radius: 8px;
-border: 1px solid #ccc;
-background: #ffffff;
-color: #212529;
+border: 1px solid var(--border, #ccc);
+background: var(--surface, #ffffff);
+color: var(--text, #212529);
 text-decoration: none;
 font-size: 13px;
 cursor: pointer;
 }
 
 .matrix-info-card .matrix-info-actions a {
-background: #212529;
-border-color: #212529;
-color: #ffffff;
+background: var(--text, #212529);
+border-color: var(--text, #212529);
+color: var(--bg, #ffffff);
 }
     `;
 
@@ -2423,7 +2426,7 @@ function fixMatrixLayering() {
         #matrixDiagonalControl {
             position: relative !important;
             z-index: 20 !important;
-            background: white;
+            background: var(--surface, white);
             padding: 6px 0;
         }
 

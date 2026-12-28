@@ -1772,6 +1772,9 @@ function toggleTheme() {
     } catch (_) { }
     applyTheme(next);
     buildSiteMenu();
+    // canvas 畫的圖（雷達/關係）顏色不會自己跟著主題變，切換後重畫。
+    if (typeof drawRadarCanvas === "function") drawRadarCanvas();
+    if (typeof drawRelationChart === "function") drawRelationChart();
     showToast(next === "dark" ? "已切換深色模式" : "已切換淺色模式");
 }
 
