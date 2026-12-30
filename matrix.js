@@ -626,6 +626,11 @@ function escapeHtmlAttribute(value) {
    整合補充功能：篩選、角色管理、隱藏座標軸、固定表格、單一對角線
    ============================================================ */
 
+const MATRIX_FOLDER_FILTER_KEY = "oc_matrix_folder_filter";
+// "__all__" = 全部，"__none__" = 未分組，其他 = 資料夾名稱
+let matrixFolderFilter =
+    localStorage.getItem(MATRIX_FOLDER_FILTER_KEY) || "__all__";
+
 const MATRIX_SELECTED_TAGS_KEY = "oc_matrix_selected_tags";
 let matrixSelectedTags = loadMatrixSelectedTags();
 const MATRIX_TAG_MATCH_MODE_KEY = "oc_matrix_tag_match_mode";
@@ -705,25 +710,103 @@ function isMatrixCharacterHidden(char) {
         loadMatrixHiddenCharacterIds().has(String(char.id));
 }
 
-function getVisibleMatrixCharacters() {
+function matchesMatrixFolderFilter(char) {
+    if (matrixFolderFilter === "__all__") return true;
+    if (matrixFolderFilter === "__none__") {
+        return getCharacterFolder(char) === "";
+    }
+    return getCharacterFolder(char) === matrixFolderFilter;
+}
+
+
+function matchesMatrixTagFilter(char) {
     const selected = new Set(matrixSelectedTags);
+    if (selected.size === 0) return true;
 
-    return characters.filter(char => {
-        if (isMatrixCharacterHidden(char)) return false;
-        if (selected.size === 0) return true;
+    const tags = new Set(
+        (Array.isArray(char.tags) ? char.tags : [])
+            .map(tag => removeMatrixEmoji(tag).trim().replace(/^#+/, ""))
+            .filter(Boolean)
+    );
 
-        const tags = new Set(
-            (Array.isArray(char.tags) ? char.tags : [])
-                .map(tag => removeMatrixEmoji(tag).trim().replace(/^#+/, ""))
-                .filter(Boolean)
+    if (matrixTagMatchMode === "all") {
+        return [...selected].every(tag => tags.has(tag));
+    }
+
+    return [...selected].some(tag => tags.has(tag));
+}
+
+
+function getVisibleMatrixCharacters() {
+    return characters.filter(char =>
+        !isMatrixCharacterHidden(char) &&
+        matchesMatrixFolderFilter(char) &&
+        matchesMatrixTagFilter(char)
+    );
+}
+
+
+// 數值微調表：跟圖一樣的資料夾+標籤篩選，
+// 但已隱藏的角色仍列出（不然沒地方按「恢復」）。
+function getMatrixTableCharacters() {
+    return characters.filter(char =>
+        matchesMatrixFolderFilter(char) &&
+        matchesMatrixTagFilter(char)
+    );
+}
+
+
+function renderMatrixFolderFilter() {
+    const select =
+        document.getElementById("matrixFolderFilterSelect");
+    if (!select) return;
+
+    const folderNames = getAllFolderNames(characters);
+    const countOf = folder =>
+        characters.filter(
+            char => getCharacterFolder(char) === folder
+        ).length;
+
+    // 選中的資料夾不存在了就回到全部
+    if (
+        matrixFolderFilter !== "__all__" &&
+        matrixFolderFilter !== "__none__" &&
+        !folderNames.includes(matrixFolderFilter)
+    ) {
+        matrixFolderFilter = "__all__";
+        localStorage.setItem(
+            MATRIX_FOLDER_FILTER_KEY,
+            matrixFolderFilter
         );
+    }
 
-        if (matrixTagMatchMode === "all") {
-            return [...selected].every(tag => tags.has(tag));
-        }
+    select.innerHTML = "";
 
-        return [...selected].some(tag => tags.has(tag));
-    });
+    const addOption = (value, label) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        select.appendChild(option);
+    };
+
+    addOption("__all__", `全部（${characters.length}）`);
+    addOption("__none__", `未分組（${countOf("")}）`);
+    folderNames.forEach(folder =>
+        addOption(folder, `📁 ${folder}（${countOf(folder)}）`)
+    );
+
+    select.value = matrixFolderFilter;
+}
+
+
+function setMatrixFolderFilter(value) {
+    matrixFolderFilter = value || "__all__";
+    localStorage.setItem(
+        MATRIX_FOLDER_FILTER_KEY,
+        matrixFolderFilter
+    );
+    drawMatrixChart();
+    renderMatrixTable();
 }
 
 
@@ -1106,6 +1189,7 @@ function renderMatrixView() {
     renderMatrixAxisSelects();
     renderMatrixAxisManagement();
     renderCommonAxes();
+    renderMatrixFolderFilter();
     renderMatrixTable();
 
     // 先建立面板，再放置對角線控制項。
@@ -1248,15 +1332,20 @@ function renderMatrixDiagonalControl() {
     }
 
     /*
-     * 控制項固定放在 chartCanvas 後面。
-     * 每次重繪都重新確認位置，避免被其他函式插回圖表前方。
+     * 控制項放在圖上方的控制列（matrix-top-bar），
+     * 讓「角色座標數值微調」成為圖正下方第一個區塊。
      */
-    const chartArea = canvas.closest(".chart-area");
+    const topBar = document.querySelector(".matrix-top-bar");
 
-    if (chartArea) {
-        chartArea.insertAdjacentElement("afterend", control);
+    if (topBar) {
+        topBar.appendChild(control);
     } else {
-        canvas.insertAdjacentElement("afterend", control);
+        const chartArea = canvas.closest(".chart-area");
+        if (chartArea) {
+            chartArea.insertAdjacentElement("afterend", control);
+        } else {
+            canvas.insertAdjacentElement("afterend", control);
+        }
     }
 
     const select = control.querySelector("select");
@@ -1307,6 +1396,7 @@ function renderMatrixTagFilter() {
             matrixTagMatchMode
         );
         drawMatrixChart();
+        renderMatrixTable();
     });
 
     modeLabel.append(modeText, modeSelect);
@@ -1340,6 +1430,7 @@ function renderMatrixTagFilter() {
 
             saveMatrixSelectedTags();
             drawMatrixChart();
+            renderMatrixTable();
         });
 
         const span = document.createElement("span");
@@ -1359,6 +1450,7 @@ function renderMatrixTagFilter() {
         saveMatrixSelectedTags();
         renderMatrixTagFilter();
         drawMatrixChart();
+        renderMatrixTable();
     });
 
     container.appendChild(clear);
@@ -2085,7 +2177,7 @@ function renderMatrixTable() {
         "#FFB74D", "#A1887F", "#90A4AE", "#555555"
     ];
 
-    characters.forEach(char => {
+    getMatrixTableCharacters().forEach(char => {
         const tr = document.createElement("tr");
 
         if (isMatrixCharacterHidden(char)) {
@@ -3321,13 +3413,11 @@ function renderMatrixCompareOptions() {
         placeholder.value = "";
         placeholder.textContent = index === 0 ? "選第一位" : "選第二位";
         select.appendChild(placeholder);
-        characters.forEach(char => {
-            const option = document.createElement("option");
-            option.value = char.id;
-            option.textContent =
-                normalizeMatrixCharacterName(char.name) || "未命名";
-            select.appendChild(option);
-        });
+        appendCharacterOptionsGrouped(
+            select,
+            characters,
+            char => normalizeMatrixCharacterName(char.name) || "未命名"
+        );
         select.value = current || "";
         matrixCompareIds[index] = select.value;
     });

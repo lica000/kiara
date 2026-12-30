@@ -225,6 +225,12 @@ function createCharacterData(data = {}) {
             data.quote ||
             "",
 
+        // 資料夾分組（可選欄位；空字串 = 未分組，舊資料沒有也沒關係）
+        folder:
+            typeof data.folder === "string"
+                ? data.folder.trim()
+                : "",
+
         bio:
             data.bio ||
             "",
@@ -271,6 +277,9 @@ function createDefaultOCData() {
 
         // 所有角色
         characters: [],
+
+        // 資料夾清單（備份用；平常存 oc_folders key）
+        folders: [],
 
         // 座標圖、雷達圖等圖表
         charts: [],
@@ -395,6 +404,25 @@ function normalizeOCData(data) {
                 createCharacterData
             )
             : [];
+
+
+    // --------------------------------------------------------
+    // 資料夾清單
+    // --------------------------------------------------------
+
+    result.folders =
+        sanitizeFolderList(
+            Array.isArray(data.folders)
+                ? data.folders
+                : []
+        );
+
+    result.characters.forEach(char => {
+        const folder = getCharacterFolder(char);
+        if (folder && !result.folders.includes(folder)) {
+            result.folders.push(folder);
+        }
+    });
 
 
     // --------------------------------------------------------
@@ -894,6 +922,172 @@ function syncLegacyData(data) {
             "同步舊格式資料失敗：",
             error
         );
+    }
+}
+
+
+
+// ============================================================
+// 資料夾分組
+// 角色欄位 char.folder = 資料夾名稱字串，空字串/缺失 = 未分組。
+// 資料夾清單（含空資料夾）存新 key oc_folders。
+// ============================================================
+
+const OC_FOLDERS_KEY = "oc_folders";
+
+
+function sanitizeFolderList(list) {
+    const result = [];
+    (Array.isArray(list) ? list : []).forEach(name => {
+        const clean = String(name || "").trim();
+        if (clean && !result.includes(clean)) {
+            result.push(clean);
+        }
+    });
+    return result;
+}
+
+
+function getFolders() {
+    try {
+        return sanitizeFolderList(
+            JSON.parse(localStorage.getItem(OC_FOLDERS_KEY) || "[]")
+        );
+    } catch (_) {
+        return [];
+    }
+}
+
+
+function saveFolders(list) {
+    try {
+        localStorage.setItem(
+            OC_FOLDERS_KEY,
+            JSON.stringify(sanitizeFolderList(list))
+        );
+        return true;
+    } catch (error) {
+        console.error("儲存資料夾清單失敗：", error);
+        return false;
+    }
+}
+
+
+function ensureFolder(name) {
+    const clean = String(name || "").trim();
+    if (!clean) return "";
+    const list = getFolders();
+    if (!list.includes(clean)) {
+        list.push(clean);
+        saveFolders(list);
+    }
+    return clean;
+}
+
+
+function getCharacterFolder(char) {
+    return char && typeof char.folder === "string"
+        ? char.folder.trim()
+        : "";
+}
+
+
+// 資料夾清單 ∪ 角色身上出現過的資料夾（舊資料/外部匯入可能只有後者）
+function getAllFolderNames(chars) {
+    const names = getFolders();
+    (Array.isArray(chars) ? chars : getCharacters()).forEach(char => {
+        const folder = getCharacterFolder(char);
+        if (folder && !names.includes(folder)) {
+            names.push(folder);
+        }
+    });
+    return names;
+}
+
+
+// 改名：同步清單與所有角色；新名字已存在就等於合併到那個資料夾。
+function renameFolder(oldName, newName) {
+    const from = String(oldName || "").trim();
+    const to = String(newName || "").trim();
+    if (!from || !to || from === to) return false;
+
+    const list = getFolders()
+        .map(name => name === from ? to : name);
+    if (!list.includes(to)) list.push(to);
+    saveFolders(list);
+
+    const chars = getCharacters();
+    let changed = false;
+    chars.forEach(char => {
+        if (getCharacterFolder(char) === from) {
+            char.folder = to;
+            changed = true;
+        }
+    });
+    if (changed) saveCharacters(chars);
+    return true;
+}
+
+
+// 刪除資料夾：角色變未分組，不刪角色。
+function deleteFolder(name) {
+    const target = String(name || "").trim();
+    if (!target) return false;
+
+    saveFolders(getFolders().filter(item => item !== target));
+
+    const chars = getCharacters();
+    let changed = false;
+    chars.forEach(char => {
+        if (getCharacterFolder(char) === target) {
+            char.folder = "";
+            changed = true;
+        }
+    });
+    if (changed) saveCharacters(chars);
+    return true;
+}
+
+
+// 把角色 options 依資料夾分組加進 select（optgroup）。
+// 完全沒有資料夾時維持原本的平鋪清單，不改變既有外觀。
+function appendCharacterOptionsGrouped(select, chars, nameFn) {
+    const list = Array.isArray(chars) ? chars : [];
+    const labelOf = typeof nameFn === "function"
+        ? nameFn
+        : char => char.name || "未命名";
+    const folderNames = getAllFolderNames(list);
+    const hasGrouped = list.some(char => getCharacterFolder(char));
+
+    const makeOption = char => {
+        const option = document.createElement("option");
+        option.value = char.id;
+        option.textContent = labelOf(char);
+        return option;
+    };
+
+    if (!hasGrouped) {
+        list.forEach(char => select.appendChild(makeOption(char)));
+        return;
+    }
+
+    folderNames.forEach(folder => {
+        const members = list.filter(
+            char => getCharacterFolder(char) === folder
+        );
+        if (members.length === 0) return;
+        const group = document.createElement("optgroup");
+        group.label = `📁 ${folder}`;
+        members.forEach(char => group.appendChild(makeOption(char)));
+        select.appendChild(group);
+    });
+
+    const ungrouped = list.filter(char => !getCharacterFolder(char));
+    if (ungrouped.length > 0) {
+        const group = document.createElement("optgroup");
+        group.label = "未分組";
+        ungrouped.forEach(char => group.appendChild(makeOption(char)));
+        select.appendChild(group);
     }
 }
 
@@ -1522,7 +1716,9 @@ function resetToDefaultData() {
         "oc_matrix_tag_match_mode",
         "oc_matrix_show_diagonal",
         "oc_matrix_hidden_characters",
-        "oc_matrix_label_positions"
+        "oc_matrix_label_positions",
+        "oc_folders",
+        "oc_matrix_folder_filter"
     ].forEach(key => localStorage.removeItem(key));
 
 
@@ -1541,6 +1737,9 @@ function exportOCData() {
         const data =
             loadOCData();
 
+        // 資料夾清單（含空資料夾）一起備份
+        data.folders =
+            getAllFolderNames(data.characters);
 
         const json =
             JSON.stringify(
@@ -1652,6 +1851,10 @@ function importOCDataFile(
                 if (!success) {
                     return;
                 }
+
+                // 還原資料夾清單（舊備份沒有 folders 時，
+                // normalizeOCData 已從角色的 char.folder 推導）
+                saveFolders(data.folders);
 
 
                 // 同步所有目前舊格式

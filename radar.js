@@ -127,29 +127,8 @@ function renderRadarSelect() {
     select.innerHTML = "";
 
 
-    characters.forEach(
-        char => {
-
-            const option =
-                document.createElement(
-                    "option"
-                );
-
-
-            option.value =
-                char.id;
-
-
-            option.textContent =
-                char.name ||
-                "未命名";
-
-
-            select.appendChild(
-                option
-            );
-        }
-    );
+    // 依資料夾分組（沒有資料夾時維持平鋪清單）
+    appendCharacterOptionsGrouped(select, characters);
 
 
     if (currentRadarCharId) {

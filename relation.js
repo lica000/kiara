@@ -986,49 +986,9 @@ function renderRelationSelects() {
     toSelect.innerHTML = "";
 
 
-    visibleChars.forEach(
-        char => {
-
-            const fromOption =
-                document.createElement(
-                    "option"
-                );
-
-
-            fromOption.value =
-                char.id;
-
-
-            fromOption.textContent =
-                char.name ||
-                "未命名";
-
-
-            const toOption =
-                document.createElement(
-                    "option"
-                );
-
-
-            toOption.value =
-                char.id;
-
-
-            toOption.textContent =
-                char.name ||
-                "未命名";
-
-
-            fromSelect.appendChild(
-                fromOption
-            );
-
-
-            toSelect.appendChild(
-                toOption
-            );
-        }
-    );
+    // 依資料夾分組（沒有資料夾時維持平鋪清單）
+    appendCharacterOptionsGrouped(fromSelect, visibleChars);
+    appendCharacterOptionsGrouped(toSelect, visibleChars);
 
 
     if (

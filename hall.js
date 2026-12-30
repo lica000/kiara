@@ -6,6 +6,8 @@ let characters = getCharacters();
 
 let activeSelectedTags = [];
 let isNoTagsOnly = false;
+// 資料夾篩選（單選）：null = 全部，"" = 未分組，其他 = 資料夾名稱
+let activeFolderFilter = null;
 
 
 // ============================================================
@@ -28,6 +30,7 @@ function renderHall() {
     if (!grid) return;
 
     renderTagFilterBar();
+    renderFolderFilterBar();
 
     grid.innerHTML = "";
 
@@ -103,10 +106,16 @@ function renderHall() {
                 );
 
 
+            const matchFolder =
+                activeFolderFilter === null ||
+                getCharacterFolder(char) === activeFolderFilter;
+
+
             return (
                 matchKeyword &&
                 matchNoTags &&
-                matchTags
+                matchTags &&
+                matchFolder
             );
         });
 
@@ -387,8 +396,180 @@ function renderHall() {
             };
 
 
+        // ----------------------------------------------------
+        // 資料夾快速指定
+        // ----------------------------------------------------
+
+        const cardBody =
+            clone.querySelector(".card-body");
+
+        const folderRow =
+            document.createElement("div");
+
+        folderRow.className = "card-folder-row";
+
+        const folderSelect =
+            document.createElement("select");
+
+        folderSelect.className = "card-folder-select";
+        folderSelect.setAttribute("aria-label", "指定資料夾");
+        folderSelect.title = "指定資料夾";
+
+        const ungroupedOption =
+            document.createElement("option");
+        ungroupedOption.value = "";
+        ungroupedOption.textContent = "📁 未分組";
+        folderSelect.appendChild(ungroupedOption);
+
+        getAllFolderNames(characters).forEach(folder => {
+            const option = document.createElement("option");
+            option.value = folder;
+            option.textContent = `📁 ${folder}`;
+            folderSelect.appendChild(option);
+        });
+
+        folderSelect.value = getCharacterFolder(char);
+
+        folderSelect.onclick = event => {
+            event.stopPropagation();
+        };
+
+        folderSelect.onchange = event => {
+            event.stopPropagation();
+            char.folder = folderSelect.value;
+            if (char.folder) ensureFolder(char.folder);
+            saveCharacters(characters);
+            renderHall();
+        };
+
+        folderRow.appendChild(folderSelect);
+        cardBody.appendChild(folderRow);
+
+
         grid.appendChild(clone);
     });
+}
+
+
+// ============================================================
+// 資料夾篩選列與管理
+// ============================================================
+
+function renderFolderFilterBar() {
+    const container =
+        document.getElementById("folderFilterList");
+    if (!container) return;
+
+    container.innerHTML = "";
+
+    const folderNames = getAllFolderNames(characters);
+
+    // 選中的資料夾被刪掉/改名後，回到全部
+    if (
+        activeFolderFilter !== null &&
+        activeFolderFilter !== "" &&
+        !folderNames.includes(activeFolderFilter)
+    ) {
+        activeFolderFilter = null;
+    }
+
+    const countOf = folder =>
+        characters.filter(
+            char => getCharacterFolder(char) === folder
+        ).length;
+
+    const makeChip = (value, label, count) => {
+        const chip = document.createElement("div");
+        chip.className =
+            `filter-tag-chip ${activeFolderFilter === value
+                ? "selected"
+                : ""
+            }`;
+        chip.textContent = `${label}（${count}）`;
+        chip.onclick = () => {
+            activeFolderFilter = value;
+            renderHall();
+        };
+        container.appendChild(chip);
+    };
+
+    makeChip(null, "全部", characters.length);
+    makeChip("", "未分組", countOf(""));
+    folderNames.forEach(folder =>
+        makeChip(folder, `📁 ${folder}`, countOf(folder))
+    );
+
+    // 選中某個資料夾時，顯示改名/刪除
+    const actions =
+        document.getElementById("folderManageActions");
+    if (actions) {
+        actions.innerHTML = "";
+        if (activeFolderFilter) {
+            const renameBtn = document.createElement("button");
+            renameBtn.className = "btn";
+            renameBtn.textContent = "改名";
+            renameBtn.onclick = renameSelectedFolder;
+
+            const deleteBtn = document.createElement("button");
+            deleteBtn.className = "btn btn-danger";
+            deleteBtn.textContent = "刪除資料夾";
+            deleteBtn.onclick = deleteSelectedFolder;
+
+            actions.append(renameBtn, deleteBtn);
+        }
+    }
+}
+
+
+function addFolderFromHall() {
+    const name = prompt("新資料夾名稱（例如作品名、陣營）：");
+    if (name === null) return;
+    const clean = name.trim();
+    if (!clean) return;
+    if (getAllFolderNames(characters).includes(clean)) {
+        showToast(`資料夾「${clean}」已經有了`);
+        activeFolderFilter = clean;
+        renderHall();
+        return;
+    }
+    ensureFolder(clean);
+    activeFolderFilter = clean;
+    renderHall();
+    showToast(`已新增資料夾「${clean}」，在角色卡下方選單把角色放進來`);
+}
+
+
+function renameSelectedFolder() {
+    const oldName = activeFolderFilter;
+    if (!oldName) return;
+    const name = prompt("資料夾新名稱：", oldName);
+    if (name === null) return;
+    const clean = name.trim();
+    if (!clean || clean === oldName) return;
+    renameFolder(oldName, clean);
+    characters = getCharacters();
+    activeFolderFilter = clean;
+    renderHall();
+    showToast(`資料夾已改名為「${clean}」`);
+}
+
+
+function deleteSelectedFolder() {
+    const name = activeFolderFilter;
+    if (!name) return;
+    const count = characters.filter(
+        char => getCharacterFolder(char) === name
+    ).length;
+    const confirmed = confirm(
+        `確定要刪除資料夾「${name}」嗎？\n\n` +
+        `裡面的 ${count} 位角色不會被刪除，只會變成未分組。`
+    );
+    if (!confirmed) return;
+    deleteFolder(name);
+    characters = getCharacters();
+    activeFolderFilter = null;
+    renderHall();
+    showToast(`已刪除資料夾「${name}」，角色變成未分組`);
 }
 
 
@@ -856,5 +1037,6 @@ function clearHallSearch() {
     if (input) input.value = "";
     activeSelectedTags = [];
     isNoTagsOnly = false;
+    activeFolderFilter = null;
     renderHall();
 }

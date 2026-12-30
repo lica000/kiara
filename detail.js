@@ -427,6 +427,13 @@ function renderDetailPoster() {
           </div>
 
 
+          <!-- 資料夾 -->
+          <div class="poster-section-block">
+            <div class="poster-section-label">資料夾</div>
+            ${renderDetailFolderRow(char)}
+          </div>
+
+
           <!-- 座標軸數值 -->
           <div class="poster-section-block">
             <div class="poster-section-label">座標圖位置（各座標軸）</div>
@@ -543,12 +550,14 @@ function escapeHtmlAttribute(
 // ============================================================
 
 let detailEditSnapshot = null;
+let detailFolderSnapshot = null;
 
 function toggleDetailEditMode() {
 
     if (isDetailEditMode) {
         flushCharacterSave();
         detailEditSnapshot = null;
+        detailFolderSnapshot = null;
         isDetailEditMode = false;
         renderDetailPoster();
         showToast("已儲存");
@@ -561,6 +570,7 @@ function toggleDetailEditMode() {
     detailEditSnapshot = char
         ? JSON.parse(JSON.stringify(char))
         : null;
+    detailFolderSnapshot = getFolders();
 
     isDetailEditMode = true;
     renderDetailPoster();
@@ -576,6 +586,11 @@ function cancelDetailEdit() {
                 JSON.parse(JSON.stringify(detailEditSnapshot));
         }
         detailEditSnapshot = null;
+        // 編輯期間新建的資料夾也一起還原
+        if (detailFolderSnapshot) {
+            saveFolders(detailFolderSnapshot);
+            detailFolderSnapshot = null;
+        }
         clearTimeout(characterSaveTimer);
         characterSaveTimer = null;
         saveCharacters(characters);
@@ -937,6 +952,68 @@ function deleteCharacter() {
 // ============================================================
 // 代表色與座標軸滑桿
 // ============================================================
+
+function renderDetailFolderRow(char) {
+    const current = getCharacterFolder(char);
+
+    if (!isDetailEditMode) {
+        return `<div class="detail-folder-current">${
+            current
+                ? `📁 ${escapeHtml(current)}`
+                : "未分組"
+        }</div>`;
+    }
+
+    const options = [
+        `<option value="" ${current === "" ? "selected" : ""}>未分組</option>`,
+        ...getAllFolderNames(characters).map(folder =>
+            `<option value="${escapeHtmlAttribute(folder)}" ${
+                folder === current ? "selected" : ""
+            }>📁 ${escapeHtml(folder)}</option>`
+        )
+    ].join("");
+
+    return `
+      <div class="detail-folder-row">
+        <select id="detailFolderSelect" aria-label="資料夾"
+          onchange="updateDetailFolder(this.value)">${options}</select>
+        <input type="text" id="detailNewFolderInput"
+          placeholder="或輸入新資料夾名稱"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();createDetailFolder();}">
+        <button type="button" class="btn" onclick="createDetailFolder()">
+          ＋ 新增並指定
+        </button>
+      </div>`;
+}
+
+
+function updateDetailFolder(value) {
+    const char = characters.find(
+        c => String(c.id) === String(currentEditingId)
+    );
+    if (!char) return;
+    char.folder = value;
+    if (value) ensureFolder(value);
+    scheduleCharacterSave();
+}
+
+
+function createDetailFolder() {
+    const input = document.getElementById("detailNewFolderInput");
+    const name = input ? input.value.trim() : "";
+    if (!name) return;
+    const char = characters.find(
+        c => String(c.id) === String(currentEditingId)
+    );
+    if (!char) return;
+    ensureFolder(name);
+    char.folder = name;
+    flushCharacterSave();
+    saveCharacters(characters);
+    renderDetailPoster();
+    showToast(`已把角色放進資料夾「${name}」`);
+}
+
 
 function loadDetailMatrixAxes() {
     try {

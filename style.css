@@ -2148,3 +2148,79 @@ html[data-theme="dark"] .chart::before,
 html[data-theme="dark"] .chart::after {
     background: rgba(255, 255, 255, 0.22);
 }
+
+/* ---------- 資料夾分組 ---------- */
+
+.folder-filter-bar {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+}
+
+.folder-manage-actions {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.card-folder-row {
+    margin-top: 8px;
+}
+
+.card-folder-select {
+    width: 100%;
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+
+.detail-folder-current {
+    color: var(--text);
+    font-size: 14px;
+    padding: 4px 0;
+}
+
+.detail-folder-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.detail-folder-row select,
+.detail-folder-row input {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 14px;
+}
+
+.detail-folder-row input {
+    flex: 1;
+    min-width: 140px;
+}
+
+.matrix-folder-filter-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.matrix-folder-filter-row select {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 14px;
+}

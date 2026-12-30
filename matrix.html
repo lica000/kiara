@@ -131,6 +131,27 @@
 
             </div>
             </div>
+            <div class="matrix-section-card" id="matrixValueTableCard">
+
+                <div class="matrix-card-header">
+                    <h3>角色座標數值微調</h3>
+
+                    <button class="btn btn-search" onclick="addCharacterFromMatrix()">
+                        ＋ 新增角色
+                    </button>
+                </div>
+
+                <div class="table-wrapper matrix-table-scroll-wrapper">
+                    <table class="character-table">
+                        <thead>
+                            <tr id="matrixTableHead"></tr>
+                        </thead>
+                        <tbody id="matrixTableBody"></tbody>
+                    </table>
+                </div>
+
+            </div>
+
             <div class="matrix-section-card" id="matrixUnplacedTray" style="display:none;">
                 <h3>待放置角色</h3>
                 <p class="matrix-filter-hint">
@@ -174,34 +195,24 @@
             </div>
 
             <div class="matrix-section-card" id="matrixTagFilterPanel">
-                <h3>標籤篩選</h3>
+                <h3>資料夾與標籤篩選</h3>
+                <div class="matrix-folder-filter-row">
+                    <label for="matrixFolderFilterSelect">資料夾：</label>
+                    <select id="matrixFolderFilterSelect"
+                        onchange="setMatrixFolderFilter(this.value)"
+                        aria-label="依資料夾篩選">
+                        <option value="__all__">全部</option>
+                    </select>
+                    <span class="matrix-filter-hint" style="margin:0;">
+                        只顯示這個資料夾的角色（圖、待放置區、數值微調表一起跟著篩選）。
+                    </span>
+                </div>
                 <div id="matrixTagFilterList" class="matrix-tag-list"></div>
                 <p class="matrix-filter-hint">
                     可複選；沒有勾選任何標籤時顯示全部未隱藏角色。
                     勾選多個標籤時，符合其中任一個就會顯示在座標圖上。
                 </p>
             </div>
-            <div class="matrix-section-card">
-
-                <div class="matrix-card-header">
-                    <h3>角色座標數值微調</h3>
-
-                    <button class="btn btn-search" onclick="addCharacterFromMatrix()">
-                        ＋ 新增角色
-                    </button>
-                </div>
-
-                <div class="table-wrapper matrix-table-scroll-wrapper">
-                    <table class="character-table">
-                        <thead>
-                            <tr id="matrixTableHead"></tr>
-                        </thead>
-                        <tbody id="matrixTableBody"></tbody>
-                    </table>
-                </div>
-
-            </div>
-
             <div class="matrix-section-card">
 
                 <h3>座標軸設定與管理</h3>
