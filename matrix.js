@@ -902,21 +902,21 @@ display: block !important;
  }
 
 #chartCanvas .character-dot.matrix-dot-avatar {
-width: 30px !important;
-height: 30px !important;
+width: 22px !important;
+height: 22px !important;
 background-size: cover;
 background-position: center;
 cursor: pointer;
 }
 
 #chartCanvas .character-dot.matrix-dot-initial {
-width: 20px !important;
-height: 20px !important;
+width: 15px !important;
+height: 15px !important;
 display: flex !important;
 align-items: center;
 justify-content: center;
 color: #ffffff;
-font-size: 11px;
+font-size: 9px;
 font-weight: 700;
 line-height: 1;
 cursor: pointer;
@@ -1456,6 +1456,55 @@ function drawMatrixChart() {
 
     const rendered = [];
 
+    // 顯示去重疊：點太擠時只把畫面位置微微推開，資料座標不變。
+    const displayPositions = new Map();
+    {
+        const W = Math.max(canvas.clientWidth, 1);
+        const H = Math.max(canvas.clientHeight, 1);
+        const pts = placed.map(char => {
+            const ox = (100 - getMatrixValue(char, xAxis.id)) / 100 * W;
+            const oy = (100 - getMatrixValue(char, yAxis.id)) / 100 * H;
+            return { char, ox, oy, x: ox, y: oy };
+        });
+        const MIN_DIST = 34;
+        const MAX_SHIFT = 30;
+        for (let iter = 0; iter < 80; iter++) {
+            let moved = false;
+            for (let i = 0; i < pts.length; i++) {
+                for (let j = i + 1; j < pts.length; j++) {
+                    let dx = pts[j].x - pts[i].x;
+                    let dy = pts[j].y - pts[i].y;
+                    let dist = Math.hypot(dx, dy);
+                    if (dist >= MIN_DIST) continue;
+                    if (dist < 0.01) { dx = (j - i) * 0.7; dy = 0.7; dist = Math.hypot(dx, dy); }
+                    const push = (MIN_DIST - dist) / 2;
+                    const ux = dx / dist, uy = dy / dist;
+                    pts[i].x -= ux * push; pts[i].y -= uy * push;
+                    pts[j].x += ux * push; pts[j].y += uy * push;
+                    moved = true;
+                }
+            }
+            pts.forEach(p => {
+                // 拉回原位一點，避免整群漂移；位移上限 30px。
+                p.x += (p.ox - p.x) * 0.06;
+                p.y += (p.oy - p.y) * 0.06;
+                const sx = p.x - p.ox, sy = p.y - p.oy;
+                const shift = Math.hypot(sx, sy);
+                if (shift > MAX_SHIFT) {
+                    p.x = p.ox + sx / shift * MAX_SHIFT;
+                    p.y = p.oy + sy / shift * MAX_SHIFT;
+                }
+                p.x = Math.max(10, Math.min(W - 10, p.x));
+                p.y = Math.max(10, Math.min(H - 10, p.y));
+            });
+            if (!moved) break;
+        }
+        pts.forEach(p => displayPositions.set(String(p.char.id), {
+            left: p.x / W * 100,
+            top: p.y / H * 100
+        }));
+    }
+
     placed.forEach(char => {
         if (!char.matrixValues || typeof char.matrixValues !== "object") {
             char.matrixValues = {};
@@ -1467,8 +1516,9 @@ function drawMatrixChart() {
         const x = xValue === null ? 50 : xValue;
         const y = yValue === null ? 50 : yValue;
 
-        const left = 100 - x;
-        const top = 100 - y;
+        const display = displayPositions.get(String(char.id));
+        const left = display ? display.left : 100 - x;
+        const top = display ? display.top : 100 - y;
         const color = char.color || "#E57373";
 
         const dot = document.createElement("div");
@@ -1512,20 +1562,20 @@ function drawMatrixChart() {
         const index = group.indexOf(char);
 
         const offsets = [
-            [0, 6],
-            [-10, 6],
-            [10, 6],
-            [-12, 14],
-            [12, 14],
-            [0, 20],
-            [-18, 20],
-            [18, 20],
+            [0, 4],
+            [-14, 4],
+            [14, 4],
+            [-16, 14],
+            [16, 14],
+            [0, 18],
+            [-22, 18],
+            [22, 18],
             [0, 26]
         ];
 
         const offset = group.length > 1
             ? offsets[index % offsets.length]
-            : [0, 6];
+            : [0, 4];
 
         const saved = getMatrixLabelPosition(char);
 
@@ -1646,8 +1696,10 @@ function makeDraggable(element, char, xAxisId, yAxisId, container) {
         pushMatrixUndo(char, [xAxisId, yAxisId]);
         dragging = true;
 
-        startX = 100 - (getMatrixValue(char, xAxisId) ?? 50);
-        startY = 100 - (getMatrixValue(char, yAxisId) ?? 50);
+        startX = parseFloat(element.style.left) ||
+            100 - (getMatrixValue(char, xAxisId) ?? 50);
+        startY = parseFloat(element.style.top) ||
+            100 - (getMatrixValue(char, yAxisId) ?? 50);
 
         labelElement = container.querySelector(
             `.character-name-label[data-character-id="${CSS.escape(String(char.id))}"]`
@@ -2625,20 +2677,25 @@ function renderMatrixUnplacedTray(unplaced, xAxis, yAxis) {
    ============================================================ */
 
 function avoidMatrixLabelOverlap(rendered, canvas) {
-    if (!canvas.clientHeight) return;
+    if (!canvas.clientHeight || !canvas.clientWidth) return;
     const items = rendered.filter(item => item.labelElement);
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
 
-    for (let pass = 0; pass < 6; pass++) {
+    const rectOf = item => item.labelElement.getBoundingClientRect();
+    const overlapArea = (a, b) => {
+        const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        return (ox > 0 && oy > 0) ? ox * oy : 0;
+    };
+
+    for (let pass = 0; pass < 10; pass++) {
         let movedAny = false;
         for (let i = 0; i < items.length; i++) {
             for (let j = i + 1; j < items.length; j++) {
-                const a = items[i].labelElement.getBoundingClientRect();
-                const b = items[j].labelElement.getBoundingClientRect();
-                const overlapX =
-                    Math.min(a.right, b.right) - Math.max(a.left, b.left);
-                const overlapY =
-                    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-                if (overlapX <= 0 || overlapY <= 0) continue;
+                const a = rectOf(items[i]);
+                const b = rectOf(items[j]);
+                if (!overlapArea(a, b)) continue;
 
                 // 手動擺過的名字不動，移動另一張；兩張都手動就不管。
                 let target = null;
@@ -2646,13 +2703,42 @@ function avoidMatrixLabelOverlap(rendered, canvas) {
                 else if (!items[i].hasManualLabel) target = items[i];
                 if (!target) continue;
 
-                const nextTop = Math.min(
-                    94,
-                    target.labelY + (overlapY + 2) / canvas.clientHeight * 100
-                );
-                if (nextTop <= target.labelY) continue;
-                target.labelY = nextTop;
-                target.labelElement.style.top = `${nextTop}%`;
+                const rect = rectOf(target);
+                const stepX = (rect.width / 2 + 4);
+                const stepY = (rect.height + 3);
+                // 四個方向都試，選跟所有名字總重疊最少、移動最短的。
+                const candidates = [
+                    [0, stepY], [0, -stepY], [stepX, 0], [-stepX, 0],
+                    [stepX, stepY], [-stepX, stepY], [stepX, -stepY], [-stepX, -stepY]
+                ];
+                let best = null;
+                candidates.forEach(([dx, dy]) => {
+                    const nextX = Math.max(4, Math.min(96,
+                        target.labelX + dx / W * 100));
+                    const nextY = Math.max(0, Math.min(95,
+                        target.labelY + dy / H * 100));
+                    const movedPxX = (nextX - target.labelX) / 100 * W;
+                    const movedPxY = (nextY - target.labelY) / 100 * H;
+                    if (Math.abs(movedPxX) < 1 && Math.abs(movedPxY) < 1) return;
+                    const shifted = {
+                        left: rect.left + movedPxX, right: rect.right + movedPxX,
+                        top: rect.top + movedPxY, bottom: rect.bottom + movedPxY
+                    };
+                    let score = Math.hypot(movedPxX, movedPxY) * 2;
+                    items.forEach(other => {
+                        if (other !== target) {
+                            score += overlapArea(shifted, rectOf(other));
+                        }
+                    });
+                    if (!best || score < best.score) {
+                        best = { score, nextX, nextY };
+                    }
+                });
+                if (!best) continue;
+                target.labelX = best.nextX;
+                target.labelY = best.nextY;
+                target.labelElement.style.left = `${best.nextX}%`;
+                target.labelElement.style.top = `${best.nextY}%`;
                 movedAny = true;
             }
         }
